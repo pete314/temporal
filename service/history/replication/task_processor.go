@@ -501,7 +501,7 @@ func (p *taskProcessorImpl) paginationFn(_ []byte) ([]any, []byte, error) {
 			// since sync shard status are periodically updated
 		}
 
-		var tasks []any
+		tasks := make([]any, 0, len(resp.GetReplicationTasks()))
 		for _, task := range resp.GetReplicationTasks() {
 			tasks = append(tasks, task)
 		}

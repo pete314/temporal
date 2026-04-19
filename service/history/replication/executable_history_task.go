@@ -340,7 +340,7 @@ func (e *ExecutableHistoryTask) getFresherVersionHistoryItems(versionHistoryItem
 	if versionHistoryItemsA[len(versionHistoryItemsA)-1].GetEventId() < versionHistoryItemsB[len(versionHistoryItemsB)-1].GetEventId() {
 		fresherVersionHistoryItems = versionHistoryItemsB
 	}
-	var items []*historyspb.VersionHistoryItem
+	items := make([]*historyspb.VersionHistoryItem, 0, len(fresherVersionHistoryItems))
 	for _, item := range fresherVersionHistoryItems {
 		items = append(items, versionhistory.CopyVersionHistoryItem(item))
 	}
