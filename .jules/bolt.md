@@ -1,0 +1,3 @@
+## 2025-02-12 - Slice Preallocation in Go
+**Learning:** In Go, dynamically appending to a slice without knowing the initial capacity causes multiple internal memory allocations and data copying. By using `make([]Type, 0, length)` before appending in loops where the expected size is known, we can avoid significant performance overhead. Note that switching from `var x []T` to `x := make([]T, 0, len)` changes the result from a `nil` slice to an empty slice `[]T{}` when the source is empty, which is usually harmless but may affect strict `nil` equality checks.
+**Action:** Always preallocate slice capacity when the final number of elements is known in advance, taking care to consider any differences between `nil` and empty slices in API behavior.

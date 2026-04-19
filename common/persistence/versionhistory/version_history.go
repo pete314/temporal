@@ -25,7 +25,7 @@ func CopyVersionHistory(v *historyspb.VersionHistory) *historyspb.VersionHistory
 }
 
 func CopyVersionHistoryItems(items []*historyspb.VersionHistoryItem) []*historyspb.VersionHistoryItem {
-	var result []*historyspb.VersionHistoryItem
+	result := make([]*historyspb.VersionHistoryItem, 0, len(items))
 	for _, item := range items {
 		result = append(result, CopyVersionHistoryItem(item))
 	}
