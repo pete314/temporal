@@ -22,6 +22,10 @@ var (
 // ParseDuration is like time.ParseDuration, but supports unit "d" for days
 // (always interpreted as exactly 24 hours).
 func ParseDuration(s string) (time.Duration, error) {
+	if !strings.Contains(s, "d") {
+		return time.ParseDuration(s)
+	}
+
 	s = reDays.ReplaceAllStringFunc(s, func(v string) string {
 		fv, err := strconv.ParseFloat(strings.TrimSuffix(v, "d"), 64)
 		if err != nil {
