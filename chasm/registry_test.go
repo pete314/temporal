@@ -462,6 +462,37 @@ func (s *RegistryTestSuite) TestRegistry_RegisterTasks_Error() {
 		err := r.Register(lib)
 		s.ErrorContains(err, "must be struct or pointer to struct")
 	})
+
+	s.Run("task must have exactly one proto field", func() {
+		type multiProtoTask struct {
+			P1 *commonpb.Payload
+			P2 *commonpb.Payload
+		}
+		lib.EXPECT().Tasks().Return([]*chasm.RegistrableTask{
+			chasm.NewRegistrablePureTask[*chasm.MockComponent, multiProtoTask](
+				"MultiProtoTask",
+				chasm.NewMockPureTaskHandler[*chasm.MockComponent, multiProtoTask](ctrl),
+			),
+		})
+		r := chasm.NewRegistry(s.logger)
+		err := r.Register(lib)
+		s.ErrorContains(err, "only one proto field allowed")
+	})
+
+	s.Run("task must have at least one proto field", func() {
+		type noProtoTask struct {
+			ID string
+		}
+		lib.EXPECT().Tasks().Return([]*chasm.RegistrableTask{
+			chasm.NewRegistrablePureTask[*chasm.MockComponent, noProtoTask](
+				"NoProtoTask",
+				chasm.NewMockPureTaskHandler[*chasm.MockComponent, noProtoTask](ctrl),
+			),
+		})
+		r := chasm.NewRegistry(s.logger)
+		err := r.Register(lib)
+		s.ErrorContains(err, "no proto field found")
+	})
 }
 
 func (s *RegistryTestSuite) TestRegistry_RegisterNexusServices_Success() {

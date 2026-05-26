@@ -34,9 +34,6 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-var (
-	protoMessageT = reflect.TypeFor[proto.Message]()
-)
 
 var (
 	errAccessCheckFailed = serviceerror.NewNotFound("access check failed, CHASM tree is closed for writes")
@@ -2890,32 +2887,17 @@ func deserializeTask(
 		}
 	}()
 
-	if taskGoType.NumField() == 0 {
+	if registrableTask.protoFieldIndex == -1 {
 		return taskValue, nil
 	}
 
-	// TODO: consider pre-calculating the proto field num when registring the task type.
-
-	protoMessageFound := false
-	for i := 0; i < taskGoType.NumField(); i++ {
-		fieldV := taskValue.Elem().Field(i)
-		fieldT := taskGoType.Field(i).Type
-		if !fieldT.AssignableTo(protoMessageT) {
-			continue
-		}
-
-		if protoMessageFound {
-			return reflect.Value{}, serviceerror.NewInternal("only one proto field allowed in task struct")
-		}
-		protoMessageFound = true
-
-		value, err := unmarshalProto(taskBlob, fieldT)
-		if err != nil {
-			return reflect.Value{}, err
-		}
-
-		fieldV.Set(value)
+	fieldV := taskValue.Elem().Field(registrableTask.protoFieldIndex)
+	value, err := unmarshalProto(taskBlob, registrableTask.protoFieldType)
+	if err != nil {
+		return reflect.Value{}, err
 	}
+
+	fieldV.Set(value)
 
 	return taskValue, nil
 }
@@ -2937,41 +2919,15 @@ func serializeTask(
 		taskValue = taskValue.Elem()
 	}
 
-	// Handle empty task struct.
-	if taskGoType.NumField() == 0 {
+	if registrableTask.protoFieldIndex == -1 {
 		return &commonpb.DataBlob{
 			Data:         nil,
 			EncodingType: enumspb.ENCODING_TYPE_PROTO3,
 		}, nil
 	}
 
-	// TODO: consider pre-calculating the proto field num when registring the task type.
-
-	var blob *commonpb.DataBlob
-	protoMessageFound := false
-	for i := 0; i < taskGoType.NumField(); i++ {
-		fieldV := taskValue.Field(i)
-		if !fieldV.Type().AssignableTo(protoMessageT) {
-			continue
-		}
-
-		if protoMessageFound {
-			return nil, serviceerror.NewInternalf("only one proto field allowed in task struct of type: %v", taskGoType.String())
-		}
-		protoMessageFound = true
-
-		var err error
-		blob, err = serialization.ProtoEncode(fieldV.Interface().(proto.Message))
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	if !protoMessageFound {
-		return nil, serviceerror.NewInternal("no proto field found in task struct")
-	}
-
-	return blob, nil
+	fieldV := taskValue.Field(registrableTask.protoFieldIndex)
+	return serialization.ProtoEncode(fieldV.Interface().(proto.Message))
 }
 
 // ExecutePureTask validates and then executes the given taskInstance against the
