@@ -4,6 +4,13 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+
+	"go.temporal.io/api/serviceerror"
+	"google.golang.org/protobuf/proto"
+)
+
+var (
+	protoMessageT = reflect.TypeFor[proto.Message]()
 )
 
 type (
@@ -20,6 +27,9 @@ type (
 		// Those two fields are initialized when the component is registered to a library.
 		library    namer
 		taskTypeID uint32
+
+		protoFieldIndex int
+		protoFieldType  reflect.Type
 	}
 
 	RegistrableTaskOption func(*RegistrableTask)
@@ -172,4 +182,42 @@ func (rt *RegistrableTask) fqType() string {
 		panic("task is not registered to a library")
 	}
 	return FullyQualifiedName(rt.library.Name(), rt.taskType)
+}
+
+func (rt *RegistrableTask) validateAndCacheProtoField() error {
+	if rt.goType.AssignableTo(protoMessageT) {
+		rt.protoFieldIndex = -1
+		return nil
+	}
+
+	taskGoType := rt.goType
+	if taskGoType.Kind() == reflect.Ptr {
+		taskGoType = taskGoType.Elem()
+	}
+
+	if taskGoType.NumField() == 0 {
+		rt.protoFieldIndex = -1
+		return nil
+	}
+
+	protoFieldIndex := -1
+	for i := 0; i < taskGoType.NumField(); i++ {
+		fieldT := taskGoType.Field(i).Type
+		if !fieldT.AssignableTo(protoMessageT) {
+			continue
+		}
+
+		if protoFieldIndex != -1 {
+			return serviceerror.NewInternalf("only one proto field allowed in task struct of type: %v", rt.goType.String())
+		}
+		protoFieldIndex = i
+		rt.protoFieldType = fieldT
+	}
+
+	if protoFieldIndex == -1 {
+		return serviceerror.NewInternalf("no proto field found in task struct of type: %v", rt.goType.String())
+	}
+
+	rt.protoFieldIndex = protoFieldIndex
+	return nil
 }

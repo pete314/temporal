@@ -318,6 +318,11 @@ func (r *Registry) registerTask(
 	if _, ok := r.rtByGoType[rt.goType]; ok {
 		return fmt.Errorf("task type %s is already registered", rt.goType.String())
 	}
+
+	if err := rt.validateAndCacheProtoField(); err != nil {
+		return err
+	}
+
 	if !(rt.componentGoType.Kind() == reflect.Interface ||
 		(rt.componentGoType.Kind() == reflect.Struct ||
 			(rt.componentGoType.Kind() == reflect.Ptr && rt.componentGoType.Elem().Kind() == reflect.Struct)) &&
